@@ -1,0 +1,56 @@
+%% System architecture — high level. Render with mermaid CLI or any markdown viewer.
+graph TB
+    subgraph Internet
+        U[Users / Browser]
+    end
+
+    subgraph CloudFront
+        CF[CloudFront CDN]
+    end
+
+    subgraph S3
+        S3F[S3 Bucket - SPA static assets]
+    end
+
+    subgraph AWS_VPC [VPC 10.0.0.0/16]
+        subgraph Public_Tier [Public Subnets - 10.0.1.0/24, 10.0.2.0/24]
+            ALB[Application Load Balancer]
+            NAT[NAT Gateway]
+            BAS[Bastion / SSM]
+        end
+
+        subgraph App_Tier [Private App Subnets - 10.0.11.0/24, 10.0.12.0/24]
+            EC2A[EC2 - AZ-a Nginx + 4 services]
+            EC2B[EC2 - AZ-b Nginx + 4 services]
+            ASG((Auto Scaling Group))
+        end
+
+        subgraph Data_Tier [Private Data Subnets - 10.0.21.0/24, 10.0.22.0/24]
+            RDS[(RDS PostgreSQL Multi-AZ)]
+            EFS[EFS - shared file storage]
+        end
+
+        SQS[SQS Queue + DLQ]
+        SES[SES Email]
+        CW[CloudWatch Logs + Alarms]
+    end
+
+    U -->|HTTPS| CF
+    CF -->|/| S3F
+    CF -->|/api/*| ALB
+    ALB --> EC2A
+    ALB --> EC2B
+    EC2A --> RDS
+    EC2B --> RDS
+    EC2A -.->|publishes events| SQS
+    SQS -.->|consumed by| EC2A
+    EC2A -.-> SES
+    EC2A -.-> EFS
+    EC2B -.-> EFS
+    EC2A -.-> CW
+    EC2B -.-> CW
+    EC2A -.->|egress only| NAT
+    EC2B -.->|egress only| NAT
+    NAT --> Internet
+    ASG -.->|manages| EC2A
+    ASG -.->|manages| EC2B

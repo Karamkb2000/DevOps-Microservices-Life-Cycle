@@ -1,0 +1,12 @@
+%% CI/CD pipeline flow
+graph LR
+    DEV[Developer] -->|git push| GH[GitHub]
+    GH --> CI{GitHub Actions CI}
+    CI -->|on push to main| BUILD[Build Docker images]
+    BUILD --> PUSH[Push to ECR]
+    PUSH --> CFG[Upload compose to S3]
+    CFG --> REFRESH[ASG Instance Refresh]
+    REFRESH --> EC2[EC2 instances pull new images]
+    EC2 --> HEALTH[ALB health check]
+    HEALTH -->|healthy| TRAFFIC[Receive traffic]
+    HEALTH -->|fail| ROLLBACK[Rollback to previous AMI/tag]

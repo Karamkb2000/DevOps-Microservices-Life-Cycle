@@ -1,0 +1,33 @@
+%% How the four microservices talk to each other during a checkout flow
+sequenceDiagram
+    autonumber
+    participant U as Browser
+    participant N as Nginx/ALB
+    participant A as auth-service
+    participant O as order-service
+    participant P as product-service
+    participant Q as SQS
+    participant Nt as notification-service
+    participant S as SES
+
+    U->>N: POST /api/auth/auth/login
+    N->>A: POST /auth/login
+    A-->>U: { token }
+
+    U->>N: POST /api/orders/cart (Authorization: Bearer)
+    N->>O: POST /cart
+    O-->>U: 201
+
+    U->>N: POST /api/orders/orders/checkout
+    N->>O: POST /orders/checkout
+    O->>P: GET /products/:id (price)
+    O->>P: POST /inventory/reserve
+    P-->>O: reserved
+    O->>O: INSERT order + items
+    O->>P: POST /inventory/commit
+    O->>Q: SendMessage("order.created")
+    O-->>U: 201 { id, status }
+
+    Q->>Nt: poll messages
+    Nt->>S: SendEmail (order confirmation)
+    S-->>U: Email arrives

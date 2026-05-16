@@ -1,0 +1,65 @@
+# docker-compose file used on each EC2 instance.
+# Different from the local one because:
+#   - images come from ECR, not local builds
+#   - DB host points to RDS via env var
+#   - SQS mode is enabled
+#   - no postgres / frontend containers (RDS + S3-CloudFront handle them)
+
+services:
+  auth-service:
+    image: ${REGISTRY}/ecommerce-auth-service:${TAG}
+    environment:
+      NODE_ENV: production
+      DB_HOST: ${RDS_HOST}
+      DB_USER: ${RDS_USER}
+      DB_PASSWORD: ${RDS_PASSWORD}
+      DB_NAME: ${RDS_DB}
+      JWT_SECRET: ${JWT_SECRET}
+    restart: always
+
+  product-service:
+    image: ${REGISTRY}/ecommerce-product-service:${TAG}
+    environment:
+      NODE_ENV: production
+      DB_HOST: ${RDS_HOST}
+      DB_USER: ${RDS_USER}
+      DB_PASSWORD: ${RDS_PASSWORD}
+      DB_NAME: ${RDS_DB}
+      JWT_SECRET: ${JWT_SECRET}
+    restart: always
+
+  order-service:
+    image: ${REGISTRY}/ecommerce-order-service:${TAG}
+    environment:
+      NODE_ENV: production
+      DB_HOST: ${RDS_HOST}
+      DB_USER: ${RDS_USER}
+      DB_PASSWORD: ${RDS_PASSWORD}
+      DB_NAME: ${RDS_DB}
+      JWT_SECRET: ${JWT_SECRET}
+      EVENT_BUS_MODE: sqs
+      SQS_QUEUE_URL: ${SQS_QUEUE_URL}
+      AWS_REGION: ${AWS_REGION}
+    restart: always
+
+  notification-service:
+    image: ${REGISTRY}/ecommerce-notification-service:${TAG}
+    environment:
+      NODE_ENV: production
+      DB_HOST: ${RDS_HOST}
+      DB_USER: ${RDS_USER}
+      DB_PASSWORD: ${RDS_PASSWORD}
+      DB_NAME: ${RDS_DB}
+      JWT_SECRET: ${JWT_SECRET}
+      EVENT_BUS_MODE: sqs
+      SQS_QUEUE_URL: ${SQS_QUEUE_URL}
+      AWS_REGION: ${AWS_REGION}
+      MAIL_PROVIDER: ses
+      MAIL_FROM: ${MAIL_FROM}
+    restart: always
+
+  nginx:
+    image: ${REGISTRY}/ecommerce-nginx:${TAG}
+    ports: ["80:8080"]
+    depends_on: [auth-service, product-service, order-service, notification-service]
+    restart: always

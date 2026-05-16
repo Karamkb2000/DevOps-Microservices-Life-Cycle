@@ -1,0 +1,33 @@
+%% VPC network topology showing CIDR plan and traffic flow
+flowchart TB
+    IGW[Internet Gateway]
+
+    subgraph AZ_A [Availability Zone us-east-1a]
+        PubA[Public Subnet 10.0.1.0/24]
+        AppA[Private App 10.0.11.0/24]
+        DataA[Private Data 10.0.21.0/24]
+    end
+
+    subgraph AZ_B [Availability Zone us-east-1b]
+        PubB[Public Subnet 10.0.2.0/24]
+        AppB[Private App 10.0.12.0/24]
+        DataB[Private Data 10.0.22.0/24]
+    end
+
+    IGW --> PubA
+    IGW --> PubB
+
+    PubA -- NAT --> AppA
+    PubB -- NAT --> AppB
+
+    AppA --> DataA
+    AppA --> DataB
+    AppB --> DataA
+    AppB --> DataB
+
+    classDef pub fill:#dbeafe,stroke:#2563eb
+    classDef app fill:#fef3c7,stroke:#d97706
+    classDef data fill:#fee2e2,stroke:#dc2626
+    class PubA,PubB pub
+    class AppA,AppB app
+    class DataA,DataB data
